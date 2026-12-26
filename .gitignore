@@ -40,15 +40,17 @@ application-local*.yaml
 Thumbs.db
 
 # ========================
+# others
+# ========================
+.vscode
+.github/workflows
+
+# ========================
 # Secrets, keys & certs
 # ========================
 .env
 .env.*
-!.env.example
-!.env.uat.example
-!.env.prod.example
 **/.secrets/
-
 *.jks
 *.keystore
 **/*.p12
