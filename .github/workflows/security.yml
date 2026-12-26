@@ -1,0 +1,85 @@
+name: Security checks
+
+on:
+  pull_request:
+  push:
+
+permissions:
+  contents: read
+
+jobs:
+  source-security-and-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download source archive
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location \
+            --header "Authorization: Bearer ${GITHUB_TOKEN}" \
+            --header "Accept: application/vnd.github+json" \
+            --header "X-GitHub-Api-Version: 2022-11-28" \
+            --output "${RUNNER_TEMP}/source.tar.gz" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/tarball/${GITHUB_SHA}"
+          tar -xzf "${RUNNER_TEMP}/source.tar.gz" --strip-components=1
+          rm "${RUNNER_TEMP}/source.tar.gz"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      # - name: Run security scanner fixtures and repository scan
+      #   run: |
+      #     python3 -m unittest discover -s scripts -p 'test_security_scan.py'
+      #     python3 scripts/security_scan.py
+      # - name: Validate environment profile separation
+      #   run: |
+      #     python3 -m unittest discover -s scripts -p 'test_environment_profiles.py'
+      #     python3 scripts/validate_environment_profiles.py
+      - name: Test backend services
+        run: |
+          (cd authservice && ./mvnw --batch-mode test)
+          (cd gateway && ./mvnw --batch-mode test)
+          (cd orderservice && ./mvnw --batch-mode test)
+      - name: Run local mTLS revocation integration
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          export MTLS_TEST_PASSWORD="$(openssl rand -hex 24)"
+          export AUTH_PASSWORD="$(openssl rand -hex 24)"
+          export REVOCATION_DB_ADMIN_PASSWORD="$(openssl rand -hex 24)"
+          export REVOCATION_DB_PASSWORD="$(openssl rand -hex 24)"
+          export GATEWAY_CLIENT_SAN_URIS="spiffe://local/gateway"
+          export GATEWAY_INBOUND_CLIENT_SAN_URIS="spiffe://local/android-test-client"
+          printf '%s\n' \
+            "MTLS_TEST_PASSWORD=$MTLS_TEST_PASSWORD" \
+            "AUTH_PASSWORD=$AUTH_PASSWORD" \
+            "REVOCATION_DB_ADMIN_PASSWORD=$REVOCATION_DB_ADMIN_PASSWORD" \
+            "REVOCATION_DB_PASSWORD=$REVOCATION_DB_PASSWORD" \
+            "GATEWAY_CLIENT_SAN_URIS=$GATEWAY_CLIENT_SAN_URIS" \
+            "GATEWAY_INBOUND_CLIENT_SAN_URIS=$GATEWAY_INBOUND_CLIENT_SAN_URIS" \
+            > .env
+          bash scripts/generate-local-mtls-certs.sh
+          openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 \
+            -out authservice/.secrets/auth-private.pem
+          cleanup() {
+            local status=$?
+            if ! docker compose down --volumes --remove-orphans >/dev/null; then
+              printf 'Failed to clean up the temporary Compose integration stack.\n' >&2
+              if [[ "$status" == "0" ]]; then status=1; fi
+            fi
+            return "$status"
+          }
+          trap cleanup EXIT
+          docker compose up --build --detach --wait --wait-timeout 180
+          bash scripts/test-local-mtls-revocation.sh
+      - uses: android-actions/setup-android@v3
+      - name: Test Android and assemble secured Release
+        run: |
+          cd ordermtls
+          ./gradlew --no-configuration-cache \
+            -PSPKI_PIN_ACTIVE=sha256/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA= \
+            -PUAT_SPKI_PIN_ACTIVE=sha256/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA= \
+            :app:testDebugUnitTest :app:compileUatSources \
+            :app:assembleDebug :app:assembleUat :app:assembleRelease

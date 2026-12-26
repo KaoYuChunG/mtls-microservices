@@ -1,0 +1,113 @@
+services:
+  revocationdb:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: revocation
+      POSTGRES_USER: revocation_admin
+      POSTGRES_PASSWORD: ${REVOCATION_DB_ADMIN_PASSWORD:?Set REVOCATION_DB_ADMIN_PASSWORD}
+      REVOCATION_DB_PASSWORD: ${REVOCATION_DB_PASSWORD:?Set REVOCATION_DB_PASSWORD}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - revocation_data:/var/lib/postgresql/data
+      - ./scripts/postgres/init.sql:/docker-entrypoint-initdb.d/001-revocation.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    networks:
+      - backend
+
+  authservice:
+    build:
+      context: ./authservice
+    depends_on:
+      revocationdb:
+        condition: service_healthy
+    environment:
+      SERVER_PORT: 8443
+      AUTH_SERVER_KEY_STORE: /run/secrets/authservice-server.p12
+      AUTH_TLS_KEY_STORE_PASSWORD: ${MTLS_TEST_PASSWORD:?Set MTLS_TEST_PASSWORD}
+      AUTH_TLS_TRUST_STORE: /run/secrets/test-ca-truststore.p12
+      AUTH_TLS_TRUST_STORE_PASSWORD: ${MTLS_TEST_PASSWORD:?Set MTLS_TEST_PASSWORD}
+      GATEWAY_CLIENT_SAN_URIS: ${GATEWAY_CLIENT_SAN_URIS:?Set GATEWAY_CLIENT_SAN_URIS}
+      AUTH_USER_ID: ${AUTH_USER_ID:-admin}
+      AUTH_USERNAME: ${AUTH_USERNAME:-admin}
+      AUTH_PASSWORD: ${AUTH_PASSWORD:?Set AUTH_PASSWORD}
+      AUTH_USER_ROLE: ${AUTH_USER_ROLE:-ADMIN}
+      AUTH_JWT_PRIVATE_KEY_PATH: /run/jwt/auth-private.pem
+      AUTH_JWT_KEY_ID: ${AUTH_JWT_KEY_ID:-dev-2026}
+      AUTH_JWT_ISSUER: ${AUTH_JWT_ISSUER:-authservice}
+      AUTH_JWT_EXPIRATION_SECONDS: ${AUTH_JWT_EXPIRATION_SECONDS}
+      REVOCATION_DB_URL: jdbc:postgresql://revocationdb:5432/revocation
+      REVOCATION_DB_USERNAME: revocation_app
+      REVOCATION_DB_PASSWORD: ${REVOCATION_DB_PASSWORD:?Set REVOCATION_DB_PASSWORD}
+    volumes:
+      - ./authservice/.secrets/mtls:/run/secrets:ro
+      - ./authservice/.secrets:/run/jwt:ro
+    networks:
+      - backend
+
+  orderservice:
+    build:
+      context: ./orderservice
+    depends_on:
+      revocationdb:
+        condition: service_healthy
+    environment:
+      SERVER_PORT: 8444
+      ORDER_SERVER_KEY_STORE: /run/secrets/orderservice-server.p12
+      ORDER_SERVER_KEY_STORE_PASSWORD: ${MTLS_TEST_PASSWORD:?Set MTLS_TEST_PASSWORD}
+      ORDER_TRUST_STORE: /run/secrets/test-ca-truststore.p12
+      ORDER_TRUST_STORE_PASSWORD: ${MTLS_TEST_PASSWORD:?Set MTLS_TEST_PASSWORD}
+      GATEWAY_CLIENT_SAN_URIS: ${GATEWAY_CLIENT_SAN_URIS:?Set GATEWAY_CLIENT_SAN_URIS}
+      REVOCATION_DB_URL: jdbc:postgresql://revocationdb:5432/revocation
+      REVOCATION_DB_USERNAME: revocation_app
+      REVOCATION_DB_PASSWORD: ${REVOCATION_DB_PASSWORD:?Set REVOCATION_DB_PASSWORD}
+    volumes:
+      - ./orderservice/.secrets/mtls:/run/secrets:ro
+    networks:
+      - backend
+
+  gateway:
+    build:
+      context: ./gateway
+    depends_on:
+      authservice:
+        condition: service_started
+      orderservice:
+        condition: service_started
+      revocationdb:
+        condition: service_healthy
+    environment:
+      SERVER_PORT: 8445
+      GATEWAY_SERVER_KEY_STORE: /run/secrets/gateway-server.p12
+      GATEWAY_SERVER_KEY_STORE_PASSWORD: ${MTLS_TEST_PASSWORD:?Set MTLS_TEST_PASSWORD}
+      GATEWAY_INBOUND_TRUST_STORE: /run/secrets/test-ca-truststore.p12
+      GATEWAY_INBOUND_TRUST_STORE_PASSWORD: ${MTLS_TEST_PASSWORD:?Set MTLS_TEST_PASSWORD}
+      GATEWAY_INBOUND_CLIENT_SAN_URIS: ${GATEWAY_INBOUND_CLIENT_SAN_URIS:?Set GATEWAY_INBOUND_CLIENT_SAN_URIS}
+      GATEWAY_CLIENT_KEY_STORE: /run/secrets/gateway-client.p12
+      GATEWAY_CLIENT_KEY_STORE_PASSWORD: ${MTLS_TEST_PASSWORD:?Set MTLS_TEST_PASSWORD}
+      GATEWAY_OUTBOUND_TRUST_STORE: /run/secrets/test-ca-truststore.p12
+      GATEWAY_OUTBOUND_TRUST_STORE_PASSWORD: ${MTLS_TEST_PASSWORD:?Set MTLS_TEST_PASSWORD}
+      AUTH_SERVICE_BASE_URL: https://authservice:8443
+      ORDER_SERVICE_BASE_URL: https://orderservice:8444
+      AUTH_JWKS_URI: https://authservice:8443/.well-known/jwks.json
+      AUTH_JWT_ISSUER: ${AUTH_JWT_ISSUER:-authservice}
+      REVOCATION_DB_URL: jdbc:postgresql://revocationdb:5432/revocation
+      REVOCATION_DB_USERNAME: revocation_app
+      REVOCATION_DB_PASSWORD: ${REVOCATION_DB_PASSWORD:?Set REVOCATION_DB_PASSWORD}
+    volumes:
+      - ./gateway/.secrets/mtls:/run/secrets:ro
+    ports:
+      - "8445:8445"
+    networks:
+      - backend
+
+networks:
+  backend:
+    driver: bridge
+
+volumes:
+  revocation_data:

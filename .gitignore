@@ -1,35 +1,65 @@
-# Gradle files
+# ========================
+# Build outputs & caches
+# ========================
+# Gradle / Android
 .gradle/
 build/
 .kotlin/
-
-# Local configuration file (sdk path, etc)
-local.properties
-
-# Log/OS Files
-*.log
-
-# Android Studio generated files and folders
 captures/
 .externalNativeBuild/
 .cxx/
 *.aab
 *.apk
 output-metadata.json
+*.hprof
 
-# IntelliJ
+# Maven / Spring Boot
+target/
+*.class
+*.jar
+!**/gradle-wrapper.jar
+!**/maven-wrapper.jar
+
+# ========================
+# IDE & local properties
+# ========================
+local.properties
 *.iml
 .idea/
 misc.xml
 deploymentTargetDropDown.xml
 render.experimental.xml
+application-local*.yml
+application-local*.yaml
 
-# Keystore files
+# ========================
+# OS & logs
+# ========================
+*.log
+.DS_Store
+Thumbs.db
+
+# ========================
+# Secrets, keys & certs
+# ========================
+.env
+.env.*
+!.env.example
+!.env.uat.example
+!.env.prod.example
+**/.secrets/
+
 *.jks
 *.keystore
+**/*.p12
+**/*.pfx
+**/*.pem
+**/*.key
+**/*.crt
+**/*.csr
+**/*.srl
+# 若有需要進版控的公開 CA 憑證，再取消下面註解：
+# !**/ca.crt
 
-# Google Services (e.g. APIs or Firebase)
-google-services.json
-
-# Android Profiling
-*.hprof
+# Android Firebase / APIs
+**/google-services.json

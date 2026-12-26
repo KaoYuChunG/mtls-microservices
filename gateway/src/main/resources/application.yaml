@@ -1,0 +1,42 @@
+spring:
+  config:
+    import:
+      - optional:file:.env[.properties]
+      - optional:file:../.env[.properties]
+  application:
+    name: gateway
+
+revocation:
+  database:
+    url: ${REVOCATION_DB_URL}
+    username: ${REVOCATION_DB_USERNAME}
+    password: ${REVOCATION_DB_PASSWORD}
+
+server:
+  port: ${SERVER_PORT:8445}
+  ssl:
+    enabled: true
+    key-store: ${GATEWAY_SERVER_KEY_STORE}
+    key-store-password: ${GATEWAY_SERVER_KEY_STORE_PASSWORD}
+    key-store-type: PKCS12
+    trust-store: ${GATEWAY_INBOUND_TRUST_STORE}
+    trust-store-password: ${GATEWAY_INBOUND_TRUST_STORE_PASSWORD}
+    trust-store-type: PKCS12
+    client-auth: need
+    enabled-protocols: TLSv1.3
+
+gateway:
+  tls:
+    inbound-client-san-uris: ${GATEWAY_INBOUND_CLIENT_SAN_URIS}
+  auth:
+    base-url: ${AUTH_SERVICE_BASE_URL:https://authservice:8443}
+  order:
+    base-url: ${ORDER_SERVICE_BASE_URL:https://orderservice:8444}
+  outbound:
+    key-store: ${GATEWAY_CLIENT_KEY_STORE}
+    key-store-password: ${GATEWAY_CLIENT_KEY_STORE_PASSWORD}
+    trust-store: ${GATEWAY_OUTBOUND_TRUST_STORE}
+    trust-store-password: ${GATEWAY_OUTBOUND_TRUST_STORE_PASSWORD}
+  jwt:
+    issuer: ${AUTH_JWT_ISSUER:authservice}
+    jwks-uri: ${AUTH_JWKS_URI:https://authservice:8443/.well-known/jwks.json}

@@ -1,0 +1,13 @@
+spring:
+  config:
+    activate:
+      on-profile: uat
+
+gateway:
+  auth:
+    base-url: ${UAT_AUTH_SERVICE_BASE_URL}
+  order:
+    base-url: ${UAT_ORDER_SERVICE_BASE_URL}
+  jwt:
+    issuer: ${UAT_AUTH_JWT_ISSUER}
+    jwks-uri: ${UAT_AUTH_JWKS_URI}

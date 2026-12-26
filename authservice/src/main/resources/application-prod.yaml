@@ -1,0 +1,10 @@
+spring:
+  config:
+    activate:
+      on-profile: prod
+
+auth:
+  jwt:
+    private-key-path: ${PROD_AUTH_JWT_PRIVATE_KEY_PATH}
+    key-id: ${PROD_AUTH_JWT_KEY_ID}
+    issuer: ${PROD_AUTH_JWT_ISSUER}
