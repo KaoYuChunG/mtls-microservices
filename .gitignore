@@ -43,7 +43,7 @@ Thumbs.db
 # others
 # ========================
 .vscode
-.github/workflows
+# .github/workflows
 
 # ========================
 # Secrets, keys & certs
