@@ -44,9 +44,6 @@ jobs:
           (cd authservice && ./mvnw --batch-mode test)
           (cd gateway && ./mvnw --batch-mode test)
           (cd orderservice && ./mvnw --batch-mode test)
-      - uses: android-actions/setup-android@v3
-        with:
-          api-level: 34
       - name: Test Android and assemble secured Release
         run: |
           cd ordermtls
