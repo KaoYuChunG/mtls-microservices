@@ -54,7 +54,7 @@ jobs:
             :app:assembleDebug :app:assembleUat :app:assembleRelease
   push-dockerhub:
     needs: source-security-and-tests
-    if: success() && github.event_name == 'push' && github.ref == 'refs/heads/dev' && github.ref == 'refs/heads/uat'
+    if: success() && github.event_name == 'push' && github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/uat'
     runs-on: ubuntu-latest
     steps:
       - name: Download source archive
