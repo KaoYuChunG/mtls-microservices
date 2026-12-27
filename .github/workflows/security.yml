@@ -44,6 +44,7 @@ jobs:
           (cd authservice && ./mvnw --batch-mode test)
           (cd gateway && ./mvnw --batch-mode test)
           (cd orderservice && ./mvnw --batch-mode test)
+      - uses: android-actions/setup-android@v5
       - name: Test Android and assemble secured Release
         run: |
           cd ordermtls
@@ -54,7 +55,7 @@ jobs:
             :app:assembleDebug :app:assembleUat :app:assembleRelease
   push-dockerhub:
     needs: source-security-and-tests
-    if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: success() && github.event_name == 'push' && github.ref == 'refs/heads/dev' && github.ref == 'refs/heads/uat'
     runs-on: ubuntu-latest
     steps:
       - name: Download source archive
