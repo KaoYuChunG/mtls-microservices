@@ -27,7 +27,7 @@ jobs:
             "https://api.github.com/repos/${GITHUB_REPOSITORY}/tarball/${GITHUB_SHA}"
           tar -xzf "${RUNNER_TEMP}/source.tar.gz" --strip-components=1
           rm "${RUNNER_TEMP}/source.tar.gz"
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "21"
@@ -44,7 +44,6 @@ jobs:
           (cd authservice && ./mvnw --batch-mode test)
           (cd gateway && ./mvnw --batch-mode test)
           (cd orderservice && ./mvnw --batch-mode test)
-      - uses: android-actions/setup-android@v5
       - name: Test Android and assemble secured Release
         run: |
           cd ordermtls
