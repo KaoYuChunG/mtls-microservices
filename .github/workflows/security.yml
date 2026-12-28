@@ -52,25 +52,38 @@ jobs:
             -PUAT_SPKI_PIN_ACTIVE=sha256/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA= \
             :app:testDebugUnitTest :app:compileUatSources \
             :app:assembleDebug :app:assembleUat :app:assembleRelease
+      - name: Pack backend contexts
+        run: tar -czf "${RUNNER_TEMP}/backend-ctx.tar.gz" authservice gateway orderservice
+      - uses: actions/upload-artifact@v4
+        with:
+          name: backend-ctx
+          path: ${{ runner.temp }}/backend-ctx.tar.gz
+          retention-days: 1        
   push-dockerhub:
     needs: source-security-and-tests
     if: success() && github.event_name == 'push' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/uat')
     runs-on: ubuntu-latest
     steps:
-      - name: Download source archive
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          curl --fail --silent --show-error --location \
-            --header "Authorization: Bearer ${GITHUB_TOKEN}" \
-            --header "Accept: application/vnd.github+json" \
-            --header "X-GitHub-Api-Version: 2022-11-28" \
-            --output "${RUNNER_TEMP}/source.tar.gz" \
-            "https://api.github.com/repos/${GITHUB_REPOSITORY}/tarball/${GITHUB_SHA}"
-          tar -xzf "${RUNNER_TEMP}/source.tar.gz" --strip-components=1
-          rm "${RUNNER_TEMP}/source.tar.gz"
-
+      # - name: Download source archive
+      #   env:
+      #     GITHUB_TOKEN: ${{ github.token }}
+      #   run: |
+      #     set -euo pipefail
+      #     curl --fail --silent --show-error --location \
+      #       --header "Authorization: Bearer ${GITHUB_TOKEN}" \
+      #       --header "Accept: application/vnd.github+json" \
+      #       --header "X-GitHub-Api-Version: 2022-11-28" \
+      #       --output "${RUNNER_TEMP}/source.tar.gz" \
+      #       "https://api.github.com/repos/${GITHUB_REPOSITORY}/tarball/${GITHUB_SHA}"
+      #     tar -xzf "${RUNNER_TEMP}/source.tar.gz" --strip-components=1
+      #     rm "${RUNNER_TEMP}/source.tar.gz"
+      - uses: actions/download-artifact@v4
+        with:
+          name: backend-ctx
+          path: ${{ runner.temp }}
+          
+      - name: Extract backend contexts
+        run: tar -xzf "${RUNNER_TEMP}/backend-ctx.tar.gz"    
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v3
 
