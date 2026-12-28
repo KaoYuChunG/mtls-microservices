@@ -1,0 +1,13 @@
+spring:
+  config:
+    activate:
+      on-profile: prod
+
+gateway:
+  auth:
+    base-url: ${PROD_AUTH_SERVICE_BASE_URL}
+  order:
+    base-url: ${PROD_ORDER_SERVICE_BASE_URL}
+  jwt:
+    issuer: ${PROD_AUTH_JWT_ISSUER}
+    jwks-uri: ${PROD_AUTH_JWKS_URI}

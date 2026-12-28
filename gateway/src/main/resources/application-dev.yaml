@@ -1,0 +1,6 @@
+spring:
+  config:
+    activate:
+      on-profile: dev
+
+# Development overrides are supplied by Docker Compose or local .env.

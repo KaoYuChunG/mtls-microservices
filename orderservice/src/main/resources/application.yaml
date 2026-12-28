@@ -1,0 +1,29 @@
+spring:
+  config:
+    import:
+      - optional:file:.env[.properties]
+      - optional:file:../.env[.properties]
+  application:
+    name: orderservice
+
+revocation:
+  database:
+    url: ${REVOCATION_DB_URL}
+    username: ${REVOCATION_DB_USERNAME}
+    password: ${REVOCATION_DB_PASSWORD}
+
+server:
+  port: ${SERVER_PORT:8444}
+  ssl:
+    enabled: true
+    key-store: ${ORDER_SERVER_KEY_STORE}
+    key-store-password: ${ORDER_SERVER_KEY_STORE_PASSWORD}
+    key-store-type: PKCS12
+    trust-store: ${ORDER_TRUST_STORE}
+    trust-store-password: ${ORDER_TRUST_STORE_PASSWORD}
+    trust-store-type: PKCS12
+    client-auth: need
+    enabled-protocols: TLSv1.3
+
+order:
+  gateway-client-san-uris: ${GATEWAY_CLIENT_SAN_URIS}

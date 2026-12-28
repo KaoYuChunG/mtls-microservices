@@ -1,0 +1,63 @@
+schema: spec-driven
+
+context: |
+  # OpenSpec Project Configuration & Engineering Standards
+
+  ## 1. 專案總覽與範圍（4 個專案）
+  本協作規範涵蓋以下 4 個專案，目標是建立一套可本地模擬與驗證的微服務安全架構（涵蓋 RSA JWT 身分驗證、Gateway 身分轉傳，以及 mTLS 雙向憑證驗證）：
+  1. `auth-service`（Java / Spring Boot）
+     - 負責使用者認證與權限資料產出。
+     - 持有 RSA 私鑰簽發 JWT（建議 RS256，帶 kid），並提供公鑰或 /.well-known/jwks.json 端點。
+     - 嚴禁將 RSA 私鑰暴露至其他服務或前端。
+  2. `api-gateway`（Java / Spring Cloud Gateway）
+     - 統一對外入口，接收客戶端請求與 JWT。
+     - 驗證 JWT 簽章、效期與角色，解析出 userId、roles。
+     - 將身分資訊轉為內部 Header 或內部短效憑證往下游轉發，並阻擋外部直接偽造內部身分 Header。
+     - 在呼叫下游微服務時擔任 mTLS 客戶端（掛載合法 Client 憑證與信任的私有 CA），確保服務間通道安全。
+  3. `order-service`（Java / Spring Boot）
+     - 受保護的下游業務微服務。
+     - 開啟 HTTPS + mTLS（client-auth: need），只信任由私有 CA 簽發且符合預期的客戶端憑證。
+     - 信任 Gateway 傳入的內部身分資訊，並防止繞過 Gateway 的未授權直連。
+  4. `android-app`（Kotlin / Android）
+     - 模擬客戶端，使用 OkHttp 與 SSLContext（KeyManagerFactory + TrustManagerFactory）載入私有 CA 與客戶端憑證（PKCS12 .p12）進行 mTLS 連線測試，並串接登入與受保護 API 流程。
+
+  ## 2. 安全與架構核心原則
+  ### 2.1 金鑰與憑證邊界
+  - RSA 私鑰：僅存在於 auth-service；任何前端、Gateway 或下游服務皆不得持有。
+  - RSA 公鑰 / JWKS：可由 api-gateway 取得與快取，用於驗證 JWT。
+  - 私有 CA 與 mTLS 憑證：測試用 CA、Server 憑證、Client 憑證須於 Spec 中明確記錄產出方式、有效期與 SAN（Subject Alternative Name，含 localhost、10.0.2.2 或測試網域/IP）。
+  - 嚴禁在程式碼或測試設定中寫死 TrustAll 或 HostnameVerifier 略過憑證檢查。
+  - 敏感金鑰、.p12 密碼與本機憑證檔應納入 .gitignore，改以環境變數或安全設定注入。
+  ### 2.2 身分與通道分工
+  - mTLS 證明「連線端的憑證身分（哪個服務或客戶端）」。
+  - JWT / 內部身分 Header 證明「操作的使用者身分（userId、roles）」。
+  - 任何涉及權限、憑證驗證、路由轉發的變更，都必須在對應的 spec.md 中先定義輸入、輸出與錯誤碼（如 401、403、TLS 握手失敗）。
+
+  ## 3. OpenSpec 協作工作流
+  1. 先 Spec 再實作（Spec-First）：新增或修改跨專案功能前，先更新或建立對應的 proposal.md、design.md、specs/<capability>/spec.md 與 tasks.md。明確標註受影響的專案與契約。
+  2. 小步拆分與可追蹤：每個任務需對應到具體可驗證的行為（Acceptance Criteria）。
+  3. 跨專案契約一致性：Gateway 轉發的內部 Header（如 X-User-Id、X-User-Roles）與錯誤回應格式必須保持一致。
+
+  ## 4. 強制 Sprint 完成規範：單元測試 ＋ 手動測試
+  ### 4.1 單元測試強制要求
+  - 後端三專案（auth-service、api-gateway、order-service）：每個 Sprint 新增或修改的核心邏輯皆須撰寫單元測試（JUnit 5 / Mockito 等）。
+  - 前端專案（android-app）：針對非 UI 的核心邏輯撰寫單元測試。
+  - 執行門檻：所有單元測試必須通過（綠燈）。
+  ### 4.2 手動測試強制要求
+  - 每個 Sprint 結束前，必須針對該 Sprint 交付的功能執行端到端或實機／模擬器手動驗證，並留存測試紀錄。
+  ### 4.3 Sprint 結算檢核清單 (Definition of Done)
+  - [ ] 本 Sprint 範圍內的 OpenSpec 規格與任務清單已同步更新。
+  - [ ] 涉及專案有異動者皆已通過單元測試。
+  - [ ] 已完成手動測試並記錄測試結果。
+  - [ ] 無私鑰、測試密碼或敏感憑證誤入版控。
+
+rules:
+  proposal:
+    - Keep proposals clear and concise
+    - Specify affected services and security boundaries
+  design:
+    - Include architectural boundaries, security design, and error handling
+    - Define contracts (API, headers, TLS) explicitly
+  tasks:
+    - Break into small, verifiable implementation tasks
+    - Include unit tests and manual tests in tasks

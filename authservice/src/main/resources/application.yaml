@@ -1,0 +1,42 @@
+spring:
+  config:
+    import:
+      - optional:file:.env[.properties]
+      - optional:file:../.env[.properties]
+  application:
+    name: authservice
+
+revocation:
+  database:
+    url: ${REVOCATION_DB_URL}
+    username: ${REVOCATION_DB_USERNAME}
+    password: ${REVOCATION_DB_PASSWORD}
+
+server:
+  port: ${SERVER_PORT:8443}
+  ssl:
+    enabled: true
+    key-store: ${AUTH_SERVER_KEY_STORE}
+    key-store-password: ${AUTH_TLS_KEY_STORE_PASSWORD}
+    key-store-type: PKCS12
+    trust-store: ${AUTH_TLS_TRUST_STORE}
+    trust-store-password: ${AUTH_TLS_TRUST_STORE_PASSWORD}
+    trust-store-type: PKCS12
+    client-auth: need
+    enabled-protocols: TLSv1.3
+
+auth:
+  tls:
+    gateway-client-san-uris: ${GATEWAY_CLIENT_SAN_URIS}
+  users:
+    - id: ${AUTH_USER_ID}
+      username: ${AUTH_USERNAME}
+      password: ${AUTH_PASSWORD}
+      roles:
+        - ${AUTH_USER_ROLE}
+      enabled: true
+  jwt:
+    private-key-path: ${AUTH_JWT_PRIVATE_KEY_PATH}
+    key-id: ${AUTH_JWT_KEY_ID}
+    issuer: ${AUTH_JWT_ISSUER}
+    expiration-seconds: ${AUTH_JWT_EXPIRATION_SECONDS}

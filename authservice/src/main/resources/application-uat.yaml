@@ -1,0 +1,10 @@
+spring:
+  config:
+    activate:
+      on-profile: uat
+
+auth:
+  jwt:
+    private-key-path: ${UAT_AUTH_JWT_PRIVATE_KEY_PATH}
+    key-id: ${UAT_AUTH_JWT_KEY_ID}
+    issuer: ${UAT_AUTH_JWT_ISSUER}

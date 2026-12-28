@@ -1,0 +1,7 @@
+spring:
+  config:
+    activate:
+      on-profile: dev
+
+# Development-only local values are injected by Docker Compose or .env.
+# Generated PKCS12 and JWT private-key paths must remain outside Git.
