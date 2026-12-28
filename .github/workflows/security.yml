@@ -54,7 +54,7 @@ jobs:
             :app:assembleDebug :app:assembleUat :app:assembleRelease
   push-dockerhub:
     needs: source-security-and-tests
-    if: success() && github.event_name == 'push' && github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/uat'
+    if: success() && github.event_name == 'push' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/uat')
     runs-on: ubuntu-latest
     steps:
       - name: Download source archive
@@ -70,6 +70,9 @@ jobs:
             "https://api.github.com/repos/${GITHUB_REPOSITORY}/tarball/${GITHUB_SHA}"
           tar -xzf "${RUNNER_TEMP}/source.tar.gz" --strip-components=1
           rm "${RUNNER_TEMP}/source.tar.gz"
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -88,10 +91,11 @@ jobs:
 
           for svc in authservice gateway orderservice; do
             IMAGE="${DOCKERHUB_USER}/mtls-${svc}"
-            docker build -f "${svc}/Dockerfile" \
+            docker buildx build \
+              --platform linux/amd64,linux/arm64 \
+              -f "${svc}/Dockerfile" \
               -t "${IMAGE}:${SHA_TAG}" \
               -t "${IMAGE}:latest" \
+              --push \
               "${svc}"
-            docker push "${IMAGE}:${SHA_TAG}"
-            docker push "${IMAGE}:latest"
           done
